@@ -175,9 +175,9 @@ def embed_pokemon(
         vec[i + TYPE_TO_IDX[tera]] = 1.0
     i += 18
 
-    # Stat boosts / 6 (7)
+    # Stat boosts mapped to [0, 1]: (boost + 6) / 12  (-6→0, 0→0.5, +6→1)
     for key in BOOST_KEYS:
-        vec[i] = pokemon.boosts.get(key, 0) / 6.0
+        vec[i] = (pokemon.boosts.get(key, 0) + 6) / 12.0
         i += 1
 
     # Flags: active, fainted, revealed (3)
