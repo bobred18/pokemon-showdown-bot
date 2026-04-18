@@ -17,6 +17,7 @@ Usage:
   # obs["action_mask"]  → int64[9]
 """
 
+import gymnasium as gym
 import numpy as np
 from gymnasium.spaces import Box, Discrete
 from poke_env.battle import AbstractBattle
@@ -130,12 +131,40 @@ class PokemonEnv(SinglesEnv):
         return np.int64(legal)
 
 
-def make_env(opponent: Player, **env_kwargs) -> SingleAgentWrapper:
+class MaskableWrapper(gym.Wrapper):
     """
-    Returns a single-agent Gymnasium env (compatible with SB3).
+    Flattens the Dict observation from SingleAgentWrapper into a plain Box,
+    and exposes action_masks() so MaskablePPO can read the legal-action mask.
+    """
 
-    obs["observation"]  → np.float32[1083], all values in [0, 1]
-    obs["action_mask"]  → np.int64[9],      1 = legal, 0 = illegal
+    def __init__(self, env: SingleAgentWrapper):
+        super().__init__(env)
+        inner_obs = env.observation_space
+        self.observation_space = inner_obs["observation"]
+        self._last_mask = np.ones(ACTION_SPACE_SIZE, dtype=np.int64)
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        self._last_mask = obs["action_mask"]
+        return obs["observation"], info
+
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        self._last_mask = obs["action_mask"]
+        return obs["observation"], reward, terminated, truncated, info
+
+    def action_masks(self) -> np.ndarray:
+        return self._last_mask.astype(bool)
+
+
+def make_env(opponent: Player, **env_kwargs) -> MaskableWrapper:
     """
+    Returns a MaskablePPO-compatible Gymnasium env.
+
+    Observation: np.float32[1083], all values in [0, 1]
+    action_masks(): bool[9], True = legal this turn
+    """
+    env_kwargs.setdefault("battle_format", "gen9randombattle")
     env = PokemonEnv(**env_kwargs)
-    return SingleAgentWrapper(env, opponent)
+    wrapped = SingleAgentWrapper(env, opponent)
+    return MaskableWrapper(wrapped)

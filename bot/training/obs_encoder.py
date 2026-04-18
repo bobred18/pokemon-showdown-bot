@@ -239,7 +239,10 @@ def embed_move(
     i += 3
 
     # Priority / 7 (1)
-    vec[i] = move.priority / 7.0
+    try:
+        vec[i] = move.priority / 7.0
+    except (KeyError, TypeError):
+        vec[i] = 0.0
     i += 1
 
     # PP fraction (1)
