@@ -122,12 +122,14 @@ def main():
                         help="Use DummyVecEnv instead of SubprocVecEnv (debug)")
     parser.add_argument("--stagger", type=float, default=2.0,
                         help="Seconds to stagger each worker's login (avoid PS server storm)")
+    parser.add_argument("--load-path", default=None,
+                        help="Resume training from this saved model (.zip path, no extension)")
     args = parser.parse_args()
 
     opponent_cls = OPPONENTS[args.opponent]
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    save_path = f"{args.save_path}_{timestamp}"
+    save_path = f"{args.save_path}_{args.opponent}_{timestamp}"
     os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
 
     server_cfg = LocalhostServerConfiguration
@@ -150,20 +152,24 @@ def main():
     eval_env = make_env(eval_opponent, **shared)
 
     print("Building model...")
-    model = MaskablePPO(
-        policy="MlpPolicy",
-        env=train_env,
-        verbose=0,
-        learning_rate=3e-4,
-        n_steps=args.n_steps,
-        batch_size=64,
-        n_epochs=4,
-        gamma=0.99,
-        gae_lambda=0.95,
-        clip_range=0.2,
-        ent_coef=0.01,          # small entropy bonus to encourage exploration
-        policy_kwargs=dict(net_arch=[256, 256]),
-    )
+    if args.load_path:
+        print(f"Resuming from {args.load_path}...")
+        model = MaskablePPO.load(args.load_path, env=train_env)
+    else:
+        model = MaskablePPO(
+            policy="MlpPolicy",
+            env=train_env,
+            verbose=0,
+            learning_rate=3e-4,
+            n_steps=args.n_steps,
+            batch_size=64,
+            n_epochs=4,
+            gamma=0.99,
+            gae_lambda=0.95,
+            clip_range=0.2,
+            ent_coef=0.01,
+            policy_kwargs=dict(net_arch=[256, 256]),
+        )
 
     callback = WinRateCallback(
         eval_env=eval_env,
