@@ -18,11 +18,19 @@ import os
 import logging
 import numpy as np
 from poke_env.player import RandomPlayer
+from poke_env.player import MaxBasePowerPlayer
 from poke_env import LocalhostServerConfiguration
 from sb3_contrib import MaskablePPO
 from stable_baselines3.common.callbacks import BaseCallback
 
 from bot.training.env import make_env
+from bot.players.type_matchup_player import TypeMatchupPlayer
+
+OPPONENTS = {
+    "random": RandomPlayer,
+    "max_damage": MaxBasePowerPlayer,
+    "type_matchup": TypeMatchupPlayer,
+}
 
 logging.getLogger("poke_env").setLevel(logging.WARNING)
 
@@ -61,7 +69,7 @@ class WinRateCallback(BaseCallback):
                 wins += 1
 
         win_rate = wins / self.n_eval_episodes
-        print(f"[{self.num_timesteps:>8} steps]  win rate vs RandomPlayer: "
+        print(f"[{self.num_timesteps:>8} steps]  win rate: "
               f"{wins}/{self.n_eval_episodes} = {win_rate:.1%}")
         return True
 
@@ -79,7 +87,12 @@ def main():
     parser.add_argument("--eval-freq", type=int, default=10_000,
                         help="Evaluate win rate every N steps")
     parser.add_argument("--n-eval-episodes", type=int, default=20)
+    parser.add_argument("--opponent", choices=list(OPPONENTS.keys()),
+                        default="type_matchup",
+                        help="Which opponent to train against")
     args = parser.parse_args()
+
+    opponent_cls = OPPONENTS[args.opponent]
 
     os.makedirs(os.path.dirname(args.save_path) or ".", exist_ok=True)
 
@@ -87,9 +100,9 @@ def main():
     shared = dict(battle_format="gen9randombattle",
                   server_configuration=server_cfg)
 
-    print("Creating environments...")
-    train_opponent = RandomPlayer(**shared)
-    eval_opponent  = RandomPlayer(**shared)
+    print(f"Creating environments (opponent: {args.opponent})...")
+    train_opponent = opponent_cls(**shared)
+    eval_opponent  = opponent_cls(**shared)
 
     train_env = make_env(train_opponent, **shared)
     eval_env  = make_env(eval_opponent,  **shared)
