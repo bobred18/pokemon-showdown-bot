@@ -1,0 +1,33 @@
+C:\Users\44795\apps\pokemon-showdown-bot>python train.py --policy stack --timesteps 200000 --opponent type_matchup --server-ports 8000 8001 --stack-size 6 --load-path models\ppo_pokemon_random_20260425_164048.zip 
+PyTorch threads: 10
+Setting up 2 PS server(s)...
+  Port 8000: launching PS server...
+  Port 8001: launching PS server...
+  Port 8000: ready.
+  Port 8001: ready.
+Creating 8 envs across 2 server(s) (opponent: type_matchup, stagger=2.0s)...
+Building model (policy=stack, stack_size=6)...
+Resuming from models\ppo_pokemon_random_20260425_164048.zip...
+Training for 200,000 steps...
+[   10000 steps]  win rate: 4/20 = 20.0%
+[   20000 steps]  win rate: 0/20 = 0.0%
+[   30000 steps]  win rate: 1/20 = 5.0%
+[   40000 steps]  win rate: 2/20 = 10.0%
+[   50000 steps]  win rate: 1/20 = 5.0%
+[   60000 steps]  win rate: 1/20 = 5.0%
+[   70000 steps]  win rate: 1/20 = 5.0%
+[   80000 steps]  win rate: 1/20 = 5.0%
+[   90000 steps]  win rate: 4/20 = 20.0%
+[  100000 steps]  win rate: 1/20 = 5.0%
+[  110000 steps]  win rate: 0/20 = 0.0%
+[  120000 steps]  win rate: 2/20 = 10.0%
+[  130000 steps]  win rate: 4/20 = 20.0%
+[  140000 steps]  win rate: 4/20 = 20.0%
+[  150000 steps]  win rate: 1/20 = 5.0%
+[  160000 steps]  win rate: 2/20 = 10.0%
+[  170000 steps]  win rate: 0/20 = 0.0%
+[  180000 steps]  win rate: 2/20 = 10.0%
+[  190000 steps]  win rate: 2/20 = 10.0%
+[  200000 steps]  win rate: 2/20 = 10.0%
+ 100% ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 200,704/200,000  [ 0:11:27 < 0:00:00 , 285 it/s ]
+Model saved to models/ppo_pokemon_type_matchup_20260425_182253.zip

@@ -178,13 +178,26 @@ class WinRateCallback(BaseCallback):
     """Prints win rate vs the training opponent every N steps."""
 
     def __init__(self, eval_env, eval_freq: int = 10_000,
-                 n_eval_episodes: int = 20, recurrent: bool = True):
+                 n_eval_episodes: int = 20, recurrent: bool = True,
+                 log_path: str = None, args=None):
         super().__init__()
         self.eval_env = eval_env
         self.eval_freq = eval_freq
         self.n_eval_episodes = n_eval_episodes
         self.recurrent = recurrent
         self._next_eval = eval_freq
+        self.log_path = log_path
+        self._start_time = time.time()
+        self._last_log_time = self._start_time
+        self._last_log_steps = 0
+        if log_path:
+            with open(log_path, "w") as f:
+                if args:
+                    f.write("=== Training run arguments ===\n")
+                    for k, v in vars(args).items():
+                        f.write(f"  {k}: {v}\n")
+                    f.write("==============================\n\n")
+                f.write(f"{'timestamp':<19}  {'steps':>10}  {'wins':>5}  {'total':>5}  {'win_rate':>8}  {'it/s':>7}\n")
 
     def _on_step(self) -> bool:
         if self.num_timesteps < self._next_eval:
@@ -224,10 +237,32 @@ class WinRateCallback(BaseCallback):
                 if battle and battle.won:
                     wins += 1
 
+        now = time.time()
+        elapsed = now - self._last_log_time
+        steps_since = self.num_timesteps - self._last_log_steps
+        its = steps_since / elapsed if elapsed > 0 else 0.0
+        self._last_log_time = now
+        self._last_log_steps = self.num_timesteps
+
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         win_rate = wins / self.n_eval_episodes
-        print(f"[{self.num_timesteps:>8} steps]  win rate: "
-              f"{wins}/{self.n_eval_episodes} = {win_rate:.1%}")
+        print(f"[{ts}] [{self.num_timesteps:>8} steps]  win rate: "
+              f"{wins}/{self.n_eval_episodes} = {win_rate:.1%}  ({its:.0f} it/s)")
+        if self.log_path:
+            with open(self.log_path, "a") as f:
+                f.write(f"{ts}  {self.num_timesteps:>10}  {wins:>5}  {self.n_eval_episodes:>5}"
+                        f"  {win_rate:>8.1%}  {its:>7.1f}\n")
         return True
+
+    def _on_training_end(self) -> None:
+        total = time.time() - self._start_time
+        h, rem = divmod(int(total), 3600)
+        m, s = divmod(rem, 60)
+        summary = f"\nTotal training time: {h:02d}:{m:02d}:{s:02d} ({total:.0f}s)\n"
+        print(summary.strip())
+        if self.log_path:
+            with open(self.log_path, "a") as f:
+                f.write(summary)
 
 
 # ---------------------------------------------------------------------------
@@ -277,9 +312,12 @@ def main():
 
     recurrent = (args.policy == "lstm")
     opponent_cls = OPPONENTS[args.opponent]
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    save_path = f"{args.save_path}_{args.opponent}_{timestamp}"
-    os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
+    now = datetime.now()
+    date_dir = now.strftime("%Y%m%d")
+    timestr = now.strftime("%H%M%S")
+    model_name = f"ppo_{args.policy}_{args.opponent}_{timestr}"
+    save_path = os.path.join("models", date_dir, model_name)
+    os.makedirs(os.path.join("models", date_dir), exist_ok=True)
 
     VecCls = DummyVecEnv if args.serial else SubprocVecEnv
 
@@ -407,6 +445,8 @@ def main():
         eval_freq=args.eval_freq,
         n_eval_episodes=args.n_eval_episodes,
         recurrent=recurrent,
+        log_path=save_path + ".txt",
+        args=args,
     )
 
     print(f"Training for {args.timesteps:,} steps...")
